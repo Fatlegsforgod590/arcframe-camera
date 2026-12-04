@@ -1,0 +1,56 @@
+```yaml
+name: Build ArcFrame Camera IPA (for Sideloadly)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-14
+    steps:
+name: Checkout repository
+uses: actions/checkout@v4
+
+name: Install XcodeGen
+run: brew install xcodegen
+
+name: Generate Xcode project
+run: |
+if [ -d "ArcFrameCamera_iOS" ] && [ ! -f "project.yml" ]; then
+  cd ArcFrameCamera_iOS
+fi
+xcodegen generate
+
+name: Build unsigned iOS app
+run: |
+if [ -d "ArcFrameCamera_iOS" ] && [ ! -f "project.yml" ]; then
+  cd ArcFrameCamera_iOS
+fi
+xcodebuild \
+  -project ArcFrameCamera.xcodeproj \
+  -scheme ArcFrameCamera \
+  -configuration Release \
+  -sdk iphoneos \
+  -derivedDataPath build \
+  CODE_SIGN_IDENTITY="" \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGNING_ALLOWED=NO \
+  build
+
+name: Package ArcFrameCamera.ipa
+run: |
+if [ -d "ArcFrameCamera_iOS" ] && [ ! -f "project.yml" ]; then
+  cd ArcFrameCamera_iOS
+fi
+mkdir -p Payload
+cp -R build/Build/Products/Release-iphoneos/ArcFrameCamera.app Payload/
+zip -qry ArcFrameCamera.ipa Payload
+ls -lh ArcFrameCamera.ipa
+
+name: Upload ArcFrameCamera.ipa Artifact
+uses: actions/upload-artifact@v4
+with:
+name: ArcFrameCamera-IPA
+path: "*/ArcFrameCamera.ipa"
