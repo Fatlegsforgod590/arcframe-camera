@@ -1,4 +1,3 @@
-```yaml
 name: Build ArcFrame Camera IPA (for Sideloadly)
 
 on:
@@ -9,48 +8,32 @@ on:
 jobs:
   build-ipa:
     runs-on: macos-14
+    defaults:
+      run:
+        working-directory: ArcFrameCamera_iOS
     steps:
-name: Checkout repository
-uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-name: Install XcodeGen
-run: brew install xcodegen
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-name: Generate Xcode project
-run: |
-if [ -d "ArcFrameCamera_iOS" ] && [ ! -f "project.yml" ]; then
-  cd ArcFrameCamera_iOS
-fi
-xcodegen generate
+      - name: Generate Xcode project
+        run: xcodegen generate
 
-name: Build unsigned iOS app
-run: |
-if [ -d "ArcFrameCamera_iOS" ] && [ ! -f "project.yml" ]; then
-  cd ArcFrameCamera_iOS
-fi
-xcodebuild \
-  -project ArcFrameCamera.xcodeproj \
-  -scheme ArcFrameCamera \
-  -configuration Release \
-  -sdk iphoneos \
-  -derivedDataPath build \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGNING_ALLOWED=NO \
-  build
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild -project ArcFrameCamera.xcodeproj -scheme ArcFrameCamera -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
 
-name: Package ArcFrameCamera.ipa
-run: |
-if [ -d "ArcFrameCamera_iOS" ] && [ ! -f "project.yml" ]; then
-  cd ArcFrameCamera_iOS
-fi
-mkdir -p Payload
-cp -R build/Build/Products/Release-iphoneos/ArcFrameCamera.app Payload/
-zip -qry ArcFrameCamera.ipa Payload
-ls -lh ArcFrameCamera.ipa
+      - name: Package ArcFrameCamera.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ArcFrameCamera.app Payload/
+          zip -qry ArcFrameCamera.ipa Payload
+          ls -lh ArcFrameCamera.ipa
 
-name: Upload ArcFrameCamera.ipa Artifact
-uses: actions/upload-artifact@v4
-with:
-name: ArcFrameCamera-IPA
-path: "*/ArcFrameCamera.ipa"
+      - name: Upload ArcFrameCamera.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcFrameCamera-IPA
+          path: ArcFrameCamera_iOS/ArcFrameCamera.ipa
