@@ -159,8 +159,30 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
         configureSession(preferredDevice: device)
     }
 
+    func selectLens(kind: String) {
+        let target: AVCaptureDevice?
+        switch kind.lowercased() {
+        case "ultrawide":
+            target = availableLenses.first { $0.position == .back && $0.deviceType == .builtInUltraWideCamera }
+        case "telephoto":
+            target = availableLenses.first { $0.position == .back && $0.deviceType == .builtInTelephotoCamera }
+        case "front":
+            target = availableLenses.first { $0.position == .front }
+        default:
+            target = availableLenses.first { $0.position == .back && $0.deviceType == .builtInWideAngleCamera }
+        }
+        if let dev = target, dev.uniqueID != activeLensID {
+            configureSession(preferredDevice: dev)
+        }
+    }
+
     func toggleResolution() {
-        resolution1080p.toggle()
+        setResolution(is1080p: !resolution1080p)
+    }
+
+    func setResolution(is1080p: Bool) {
+        if resolution1080p == is1080p { return }
+        resolution1080p = is1080p
         configureSession(preferredDevice: currentDevice)
     }
 
@@ -294,14 +316,17 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
     }
 
     func toggleTorch() {
+        setTorch(!torchOn)
+    }
+
+    func setTorch(_ on: Bool) {
         sessionQueue.async {
             guard let dev = self.currentDevice, dev.hasTorch else { return }
-            let next = !self.torchOn
             do {
                 try dev.lockForConfiguration()
-                dev.torchMode = next ? .on : .off
+                dev.torchMode = on ? .on : .off
                 dev.unlockForConfiguration()
-                DispatchQueue.main.async { self.torchOn = next }
+                DispatchQueue.main.async { self.torchOn = on }
             } catch {}
         }
     }

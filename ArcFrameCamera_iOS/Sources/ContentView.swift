@@ -75,6 +75,13 @@ struct ContentView: View {
                 cam?.setFocus(locked: fLock, position: fDist)
                 cam?.setZoom(zoom)
             }
+            bridge.onRemoteSettingsCommand = { [weak cam] rs in
+                cam?.selectLens(kind: rs.lensPref)
+                cam?.setResolution(is1080p: rs.res1080p)
+                cam?.setExposure(locked: rs.expLock, iso: rs.iso, shutterDenom: rs.shutterDenom)
+                cam?.setWhiteBalance(locked: rs.wbLock, kelvin: rs.wbKelvin)
+                cam?.setTorch(rs.torchOn)
+            }
             cam.checkPermissionsAndStart()
         }
         .onDisappear {

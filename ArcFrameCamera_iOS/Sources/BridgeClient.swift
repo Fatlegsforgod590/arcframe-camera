@@ -1,6 +1,17 @@
 import Foundation
 import UIKit
 
+struct RemoteCameraSettings {
+    let expLock: Bool
+    let iso: Float
+    let shutterDenom: Double
+    let wbLock: Bool
+    let wbKelvin: Float
+    let torchOn: Bool
+    let res1080p: Bool
+    let lensPref: String
+}
+
 /// Streams live JPEG frames and syncs 2-way state with ArcFrame Studio's embedded server.py bridge.
 /// Works seamlessly with https://<PC_IP>:8766 (accepting ArcFrame's local self-signed cert) and cloud tunnel URLs.
 final class BridgeClient: NSObject, ObservableObject, URLSessionDelegate, @unchecked Sendable {
@@ -15,6 +26,8 @@ final class BridgeClient: NSObject, ObservableObject, URLSessionDelegate, @unche
 
     /// Called on main queue when PC updates Focus Lock / Focus Distance / Zoom
     var onRemoteCameraCommand: ((Bool, Float, CGFloat) -> Void)?
+    /// Called on main queue when PC updates Exposure / ISO / Shutter / WB / Torch / Lens / Resolution
+    var onRemoteSettingsCommand: ((RemoteCameraSettings) -> Void)?
 
     private var baseURLString: String = ""
     private var session: URLSession!
@@ -22,6 +35,7 @@ final class BridgeClient: NSObject, ObservableObject, URLSessionDelegate, @unche
     private var lastStateRev: Int = -1
     private var lastFocusSeq: Int = -1
     private var lastZoomSeq: Int = -1
+    private var lastCamCtrlSeq: Int = -1
     private var inFlightPush: Bool = false
     private let pushLock = NSLock()
     private var fpsWindowStart: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()
@@ -225,10 +239,29 @@ final class BridgeClient: NSObject, ObservableObject, URLSessionDelegate, @unche
             let fSeq = obj["focusSeq"] as? Int ?? 0
             let zVal = CGFloat(obj["camZoom"] as? Double ?? 1.0)
             let zSeq = obj["camZoomSeq"] as? Int ?? 0
+            let ctrlSeq = obj["camCtrlSeq"] as? Int ?? -1
 
             let shouldSyncCam = (fSeq != self.lastFocusSeq || zSeq != self.lastZoomSeq)
+            let shouldSyncCtrl = (ctrlSeq > 0 && ctrlSeq != self.lastCamCtrlSeq)
             self.lastFocusSeq = fSeq
             self.lastZoomSeq = zSeq
+            if ctrlSeq >= 0 {
+                self.lastCamCtrlSeq = ctrlSeq
+            }
+
+            var remoteSettings: RemoteCameraSettings? = nil
+            if shouldSyncCtrl {
+                remoteSettings = RemoteCameraSettings(
+                    expLock: obj["expLock"] as? Bool ?? false,
+                    iso: Float(obj["iso"] as? Double ?? 400.0),
+                    shutterDenom: obj["shutterDenom"] as? Double ?? 30.0,
+                    wbLock: obj["wbLock"] as? Bool ?? false,
+                    wbKelvin: Float(obj["wbKelvin"] as? Double ?? 4800.0),
+                    torchOn: obj["torchOn"] as? Bool ?? false,
+                    res1080p: obj["res1080p"] as? Bool ?? true,
+                    lensPref: obj["lensPref"] as? String ?? "wide"
+                )
+            }
 
             DispatchQueue.main.async {
                 self.frameCount = fc
@@ -238,6 +271,9 @@ final class BridgeClient: NSObject, ObservableObject, URLSessionDelegate, @unche
                 self.onionImage = decodedOnion
                 if shouldSyncCam {
                     self.onRemoteCameraCommand?(fLock, fDist, zVal)
+                }
+                if let rs = remoteSettings {
+                    self.onRemoteSettingsCommand?(rs)
                 }
             }
         }.resume()
